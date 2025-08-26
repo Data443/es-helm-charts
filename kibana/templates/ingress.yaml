@@ -33,6 +33,7 @@ spec:
       http:
         paths:
           - path: {{ $ingressPath }}
+            pathType: Prefix
             backend:
               serviceName: {{ $fullName }}
               servicePort: {{ $httpPort }}
@@ -42,6 +43,7 @@ spec:
         paths:
         {{- range .paths }}
           - path: {{ .path }}
+            pathType: Prefix
             backend:
               serviceName: {{ $fullName }}
               servicePort: {{ .servicePort | default $httpPort }}
