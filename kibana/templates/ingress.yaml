@@ -1,8 +1,24 @@
 {{- if .Values.ingress.enabled -}}
 {{- $fullName := include "kibana.fullname" . -}}
-{{- $httpPort := .Values.httpPort -}}
 {{- $ingressPath := .Values.ingress.path -}}
+
+#old
+{{- $httpPort := .Values.httpPort -}}
+#new
+{{- $svcPort := .Values.service.port -}}
+
+{{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
+  {{- if not (hasKey .Values.ingress.annotations "kubernetes.io/ingress.class") }}
+  {{- $_ := set .Values.ingress.annotations "kubernetes.io/ingress.class" .Values.ingress.className}}
+  {{- end }}
+{{- end }}
+{{- if semverCompare ">=1.19-0" .Capabilities.KubeVersion.GitVersion -}}
 apiVersion: networking.k8s.io/v1
+{{- else if semverCompare ">=1.14-0" .Capabilities.KubeVersion.GitVersion -}}
+apiVersion: networking.k8s.io/v1beta1
+{{- else -}}
+apiVersion: extensions/v1beta1
+{{- end }}
 kind: Ingress
 metadata:
   name: {{ $fullName }}
@@ -27,27 +43,41 @@ spec:
   {{- end }}
 {{- end }}
   rules:
-  {{- range .Values.ingress.hosts }}
-    {{- if $ingressPath }}
-    - host: {{ . }}
-      http:
-        paths:
-          - path: {{ $ingressPath }}
-            pathType: Prefix
-            backend:
-              serviceName: {{ $fullName }}
-              servicePort: {{ $httpPort }}
-    {{- else }}
-    - host: {{ .host }}
-      http:
-        paths:
-        {{- range .paths }}
-          - path: {{ .path }}
-            pathType: Prefix
-            backend:
-              serviceName: {{ $fullName }}
-              servicePort: {{ .servicePort | default $httpPort }}
-        {{- end }}
+    {{- range .Values.ingress.hosts }}
+      {{- if $ingressPath }}
+      - host: {{ . }}
+        http:
+          paths:
+            - path: {{ $ingressPath }}
+              pathType: Prefix
+              backend:
+                {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
+                service:
+                  name: {{ $fullName }}
+                  port:
+                    number: {{ $httpPort }}
+                {{- else }}
+                serviceName: {{ $fullName }}
+                servicePort: {{ $httpPort }}
+                {{- end }}
+      {{- else }}
+      - host: {{ .host }}
+        http:
+          paths:
+          {{- range .paths }}
+            - path: {{ .path }}
+              pathType: Prefix
+              backend:
+                {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
+                service:
+                  name: {{ $fullName }}
+                  port:
+                    number: {{ .servicePort | default $httpPort }}
+                {{- else }}
+                serviceName: {{ $fullName }}
+                servicePort: {{ .servicePort | default $httpPort }}
+                {{- end }}
+          {{- end }}
+      {{- end }}
     {{- end }}
-  {{- end }}
 {{- end }}
