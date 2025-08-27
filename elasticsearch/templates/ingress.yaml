@@ -30,25 +30,41 @@ spec:
   {{- end }}
 {{- end }}
   rules:
-  {{- range .Values.ingress.hosts }}
-    {{- if $ingressPath }}
-    - host: {{ . }}
-      http:
-        paths:
-          - path: {{ $ingressPath }}
-            backend:
-              serviceName: {{ $fullName }}
-              servicePort: {{ $httpPort }}
-    {{- else }}
-    - host: {{ .host }}
-      http:
-        paths:
-        {{- range .paths }}
-          - path: {{ .path }}
-            backend:
-              serviceName: {{ $fullName }}
-              servicePort: {{ .servicePort | default $httpPort }}
-        {{- end }}
+    {{- range .Values.ingress.hosts }}
+      {{- if $ingressPath }}
+      - host: {{ . }}
+        http:
+          paths:
+            - path: {{ $ingressPath }}
+              pathType: Prefix
+              backend:
+                {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
+                service:
+                  name: {{ $fullName }}
+                  port:
+                    number: {{ $httpPort }}
+                {{- else }}
+                serviceName: {{ $fullName }}
+                servicePort: {{ $httpPort }}
+                {{- end }}
+      {{- else }}
+      - host: {{ .host }}
+        http:
+          paths:
+          {{- range .paths }}
+            - path: {{ .path }}
+              pathType: Prefix
+              backend:
+                {{- if semverCompare ">=1.19-0" $.Capabilities.KubeVersion.GitVersion }}
+                service:
+                  name: {{ $fullName }}
+                  port:
+                    number: {{ .servicePort | default $httpPort }}
+                {{- else }}
+                serviceName: {{ $fullName }}
+                servicePort: {{ .servicePort | default $httpPort }}
+                {{- end }}
+          {{- end }}
+      {{- end }}
     {{- end }}
-  {{- end }}
 {{- end }}
